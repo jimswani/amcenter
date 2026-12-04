@@ -757,7 +757,7 @@ function accountsBox(t){
    Leave it as null and the app works on the device only (local mode). */
 const FIREBASE_CONFIG={apiKey:"AIzaSyDJDASQAWlafLiRnEsKVTodcyibfF_pR-w",authDomain:"am-center-9f0c9.firebaseapp.com",projectId:"am-center-9f0c9",storageBucket:"am-center-9f0c9.firebasestorage.app",messagingSenderId:"251719798442",appId:"1:251719798442:web:be8e3346321e63259d8ad3"};
 const CLOUD=!!(FIREBASE_CONFIG&&FIREBASE_CONFIG.apiKey);
-const APP_VERSION="2.1";
+const APP_VERSION="2.2";
 const DEV={name:"م/ محمد جمال",phone:"01069982196",title:"مهندس برمجيات · برامج حسابات السناتر",handle:"jimswani",fb:"https://www.facebook.com/profile.php?id=61588021126316",tiktok:"https://www.tiktok.com/@jimswani"};
 function devWa(){return "https://wa.me/2"+DEV.phone+"?text="+encodeURIComponent("السلام عليكم يا بشمهندس، شفت برنامج "+BRAND.name+" وعايز برنامج زيه لسنتري")}
 let db=null, ref=null, saveTimer=null, saving=false, pending=false, offline=false, dirty=false;
@@ -1434,6 +1434,9 @@ function jIntro(){const i=jInfo||{},ph=String(i.phone||"").replace(/[^\d+]/g,"")
     ${byT.length?`<div class="jin-t"><div class="jin-yt">${ic("teachers")} مدرسين ${esc(yName(yr))} ومواعيدهم</div><div class="jin-g">${byT.map(t=>`<div class="jtc"><b>${esc(t.n||"")}</b>${t.L.map(x=>`<div class="jcl">${x.s?`<div class="jsubs"><span>${esc(x.s)}</span></div>`:""}${(x.g||[]).map(g=>gTxt(g)).filter(Boolean).map(z=>`<div class="jgt">${esc(z)}</div>`).join("")}</div>`).join("")}</div>`).join("")}</div></div>`:""}
     ${ph?`<div class="jin-ph"><span class="sub">رقم صاحب السنتر</span><b dir="ltr">${esc(ph)}</b><div class="jin-b"><a class="btn sm" href="tel:${esc(ph)}">اتصل</a>${wa?`<a class="btn ghost sm" href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">واتساب</a>`:""}</div></div>`:""}
     ${links.length?`<div class="jin-l"><div class="sub">تابعنا</div><div class="jin-lk">${links.map(([k,n])=>`<a class="jlk jlk-${k}" href="${esc(lk[k])}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${JLI[k]}</svg>${esc(n)}</a>`).join("")}</div></div>`:""}</div>`}
+// a "new" request is a duplicate when the same mobile already has an added request or a newer one
+function dupReqs(){return REQS.filter(r=>r.status==="new"&&digits(r.mobile)&&REQS.some(o=>o!==r&&digits(o.mobile)===digits(r.mobile)&&(o.status==="added"||(o.t||0)>(r.t||0)||((o.t||0)===(r.t||0)&&o.id>r.id))))}
+async function delDupReqs(btn){if(!isOwner())return;twice("rdup",async()=>{const D=dupReqs();for(const r of D){try{await reqCol().doc(r.id).delete()}catch(e){}}flash("اتمسح "+arn(D.length)+" طلب مكرر");render()},btn)}
 function viewJoin(){const top=`<div class="gtop sm"><div class="glow"></div><img src="${LOGO}" alt="${esc(BRAND.name)}" class="glogo"></div>`;
   if(jState==="loading")return `<div class="gate">${top}<div class="sub center">لحظة…</div></div>`;
   if(jState==="net")return `<div class="gate">${top}<form class="gform"><h2>مفيش نت</h2><div class="sub">اتأكد إن النت شغال وافتح اللينك تاني.</div><button type="button" class="btn" onclick="location.reload()">جرّب تاني</button></form></div>`;
@@ -1533,16 +1536,16 @@ function reqYear(r){if(r.year!=="o")return r.year;const k=yearKey(r.other||"");r
 function reqYName(r){return r.year==="o"?(r.other||"سنة تانية"):yName(r.year)}
 function viewRequests(){const all=REQS.slice().sort((a,b)=>(a.status==="new"?0:1)-(b.status==="new"?0:1)||((b.t||0)-(a.t||0)));
   const ys=YEARS.map(y=>y[0]).filter(k=>all.some(r=>reqYear(r)===k)).concat(all.some(r=>reqYear(r)==="o")?["o"]:[]);if(rYear&&!ys.includes(rYear))rYear="";
-  const L=all.filter(r=>!rYear||reqYear(r)===rYear);
+  const L=all.filter(r=>!rYear||reqYear(r)===rYear),D=dupReqs();
   const groups=[];S.teachers.forEach(t=>{if(!tActive(t,payMonth))return;(t.groups||[]).forEach(g=>groups.push({t,g,y:yearOfGroup(t,g)}))});
   const fmt=t=>{try{return t?new Date(t).toLocaleDateString("ar-EG",{day:"numeric",month:"long"}):""}catch(e){return ""}};
   return `${joinBox()}
   ${!reqLoaded?`<div class="sub">لحظة…</div>`:!all.length?`<div class="empty">لسه مفيش طلبات تسجيل.</div>`:`
   <div class="ychips"><button class="ychip${!rYear?" on":""}" onclick="rYear='';render()"><b>الكل</b><span class="num">${arn(all.length)}</span></button>${ys.map(k=>`<button class="ychip${rYear===k?" on":""}" onclick="rYear='${k}';render()"><b>${esc(k==="o"?"سنين تانية":yName(k))}</b><span class="num">${arn(all.filter(r=>reqYear(r)===k).length)}</span></button>`).join("")}</div>
-  <div class="bar" style="justify-content:space-between"><span class="sub">${arn(L.filter(r=>r.status==="new").length)} جديد · ${arn(L.length)} في القايمة</span><button class="btn ghost sm" onclick="copyReqNumbers()">نسخ الأرقام</button></div>
+  <div class="bar" style="justify-content:space-between"><span class="sub">${arn(L.filter(r=>r.status==="new").length)} جديد · ${arn(L.length)} في القايمة</span><span class="bar">${isOwner()&&D.length?`<button class="btn ghost sm" onclick="delDupReqs(this)">امسح المكرر (${arn(D.length)})</button>`:""}<button class="btn ghost sm" onclick="copyReqNumbers()">نسخ الأرقام</button></span></div>
   <div class="list rlist">${L.map(r=>{const ex=stuByPhone(r.mobile),ry=reqYear(r),gs=groups.slice().sort((a,b)=>(a.y===ry?0:1)-(b.y===ry?0:1));
     return `<div class="form rcard ${r.status}"><div class="rh"><span class="sava ${r.status==="added"?"on":""}">${ic("user")}</span><div class="m"><b>${esc(r.name)}</b><span class="sub">${esc(reqYName(r))}${r.t?" · "+fmt(r.t):""}</span></div>
-      ${r.status==="added"?`<span class="pill okp">اتضاف</span>`:r.status==="no"?`<span class="pill">اترفض</span>`:`<span class="pill newp">جديد</span>`}</div>
+      ${r.status==="added"?`<span class="pill okp">اتضاف</span>`:r.status==="no"?`<span class="pill">اترفض</span>`:`<span class="pill newp">جديد</span>`}${D.includes(r)?'<span class="pill">مكرر</span>':""}</div>
       <div class="rnums"><a href="tel:${esc(r.mobile)}" dir="ltr">${esc(r.mobile)}</a><span class="sub">الطالب</span><a href="tel:${esc(r.phone)}" dir="ltr">${esc(r.phone)}</a><span class="sub">ولي الأمر</span></div>
       ${ex&&r.status==="new"?`<div class="note">موجود بالفعل عند ${esc(ex.t.name)} · ${esc(ex.g.name)}</div>`:""}
       ${r.status==="added"&&r.gname?`<div class="sub">اتضاف لـ ${esc(r.gname)}</div>`:""}
@@ -1625,6 +1628,7 @@ function viewTeacher(){
         return `<button class="row tg" onclick="openGroup('${g.id}')"><span class="m"><h3>${esc(g.name)}</h3><span class="sub">${daysTxt(g)} · ${fmtTime(g.time)} · ${arn(activeSt(g).length)} طالب</span>
         <span class="tgp"><span class="prog"><i style="width:${ml.length?Math.round(paid/ml.length*100):0}%"></i></span><span class="sub num">دفع ${arn(paid)} من ${arn(ml.length)}</span></span></span>${g.days.includes(wd)?'<span class="pill">النهاردة</span>':''}<span class="chev">‹</span></button>`}).join(""):'<div class="empty">مفيش مجاميع لسه.</div>'}</div></section>`}).join("")}
   ${!subjectsOf(t).length||!isOwner()?"":subEdit==="new"?`<section class="subj">${subForm(t,null)}</section>`:`<button class="btn ghost wide" onclick="subEdit='new';render()">+ مادة أو سنة دراسية تانية للمدرس ده</button>`}
+  ${isOwner()?emptyGroupsBox(t):""}
 `}
 `;
 }
@@ -2628,13 +2632,15 @@ function mergeTeachers(tid){const t=findTeacher(tid);if(!t)return;const ids=[...
   teacherImg=null;save();go({view:"teacher",tid:t.id})}
 
 /* ---------- actions ---------- */
-function addTeacher(e){e.preventDefault();const name=tName.value.trim();if(!name)return;const t={id:uid(),name,phone:tPhone.value.trim(),subjects:[],groups:[]};S.teachers.push(t);save();subEdit="new";go({view:"teacher",tid:t.id})}
+function addTeacher(e){e.preventDefault();const name=tName.value.trim();if(!name)return;const same=S.teachers.find(x=>!x.left&&normAr(x.name)===normAr(name));if(same){flash("المدرس ده موجود بالفعل، فتحناهولك");go({view:"teacher",tid:same.id});return}const t={id:uid(),name,phone:tPhone.value.trim(),subjects:[],groups:[]};S.teachers.push(t);save();subEdit="new";go({view:"teacher",tid:t.id})}
 function addGroup(e){e.preventDefault();const t=findTeacher(nav.tid);if(t&&!subjectsOf(t).length){flash("ضيف مادة للمدرس الأول");go({view:"teacher",tid:t.id});return}
   const days=[...document.querySelectorAll('input[name=d]:checked')].map(i=>+i.value);
   if(!days.length){alertBox("اختار يوم واحد على الأقل");return}
   const sel=document.getElementById("gSub"),g={id:uid(),days,time:gTime.value,fee:+gFee.value||0,students:[],subjectId:(sel&&sel.value)||nav.sub||subjectsOf(t)[0].id};
   g.name=gName.value.trim()||(days.map(d=>DAYS[d]).join(" و")+" "+fmtTime(g.time));
-  t.groups=t.groups||[];t.groups.push(g);save();go({view:"teacher",tid:t.id})}
+  t.groups=t.groups||[];const dk=x=>(x.days||[]).slice().sort().join(","),same=t.groups.find(x=>x.subjectId===g.subjectId&&(normAr(x.name)===normAr(g.name)||(dk(x)===dk(g)&&x.time===g.time)));
+  if(same){flash("المجموعة دي موجودة بالفعل، فتحناهالك");openGroup(same.id);return}
+  t.groups.push(g);save();go({view:"teacher",tid:t.id})}
 function alertBox(m){const n=document.createElement("div");n.className="note";n.textContent=m;document.querySelector(".form").prepend(n)}
 var confirmKey=null;
 function twice(key,fn,btn){if(confirmKey===key){confirmKey=null;fn()}else{confirmKey=key;btn.textContent="اضغط تاني للتأكيد";btn.classList.add("confirming");setTimeout(()=>{if(confirmKey===key){confirmKey=null;render()}},3000)}}
@@ -2657,6 +2663,10 @@ function teacherBack(id){const t=findTeacher(id);if(!t||!t.left)return;const L=t
   (t.groups||[]).forEach(g=>(g.students||[]).forEach(x=>{if(x.tLeftPrev!==undefined){if(x.left===L){if(x.tLeftPrev)x.left=x.tLeftPrev;else delete x.left}delete x.tLeftPrev}}));
   delete t.left;save();flash("المدرس رجع للسنتر ✓");render()}
 function delTeacher(id){twice("t"+id,()=>{S.teachers=S.teachers.filter(t=>t.id!==id);allowEmpty=true;save();go({view:"home"})},event.target)}
+function emptyGroupsBox(t){const dk=x=>x.subjectId+"|"+(x.days||[]).slice().sort().join(",")+"|"+x.time,E=(t.groups||[]).filter(g=>!(g.students||[]).length);if(!E.length)return "";
+  return `<section class="subj"><h2>مجاميع مافيهاش طلبة</h2><div class="sub">لو واحدة منهم اتعملت بالغلط أو مكررة، امسحها من هنا.</div><div class="list">${E.map(g=>{const dup=(t.groups||[]).some(x=>x.id!==g.id&&(dk(x)===dk(g)||normAr(x.name)===normAr(g.name)));
+    return `<div class="row"><span class="m"><h3>${esc(g.name)}${dup?' <span class="pill">مكررة</span>':""}</h3><span class="sub">${daysTxt(g)} · ${fmtTime(g.time)}</span></span><button class="x" onclick="delEmptyGroup('${t.id}','${g.id}',this)">مسح</button></div>`}).join("")}</div></section>`}
+function delEmptyGroup(tid,gid,btn){if(!isOwner())return;twice("eg"+gid,()=>{const t=findTeacher(tid);if(!t)return;const g=(t.groups||[]).find(x=>x.id===gid);if(!g||(g.students||[]).length){render();return}t.groups=t.groups.filter(x=>x.id!==gid);save();render()},btn)}
 function delGroup(){const{t,g}=findGroup(nav.gid);twice("g"+g.id,()=>{t.groups=t.groups.filter(x=>x.id!==g.id);save();go({view:"teacher",tid:t.id})},event.target)}
 function addStu(e){e.preventDefault();const{t,g}=findGroup(nav.gid);g.students=g.students||[];
   const j=isLocked(t.id,payMonth)?curMonth():payMonth;if(j!==payMonth)flash("الشهر ده مقفول، فالطالب اتسجّل من "+monthName(j));
